@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vultr + Tailscale 新手教程</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --panel: #ffffff;
+    --text: #17212b;
+    --muted: #5d6a75;
+    --line: #d9e2ec;
+    --blue: #155eef;
+    --teal: #0f766e;
+    --navy: #0f172a;
+    --soft-blue: #eff6ff;
+    --soft-teal: #ecfdf5;
+    --soft-warn: #fff7ed;
+    --soft-danger: #fff1f2;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(circle at top left, rgba(21, 94, 239, 0.08), transparent 28%),
+      radial-gradient(circle at top right, rgba(15, 118, 110, 0.08), transparent 24%),
+      linear-gradient(180deg, #f7f9fc 0%, #eef3f8 100%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    line-height: 1.75;
+  }
+  .wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 28px 18px 60px;
+  }
+  .hero {
+    padding: 34px 30px;
+    border-radius: 30px;
+    background: linear-gradient(135deg, #0f172a 0%, #155eef 58%, #0f766e 100%);
+    color: #fff;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18);
+    overflow: hidden;
+    position: relative;
+  }
+  .hero:before,
+  .hero:after {
+    content: "";
+    position: absolute;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.10);
+  }
+  .hero:before {
+    width: 240px;
+    height: 240px;
+    right: -30px;
+    top: -60px;
+  }
+  .hero:after {
+    width: 160px;
+    height: 160px;
+    right: 180px;
+    bottom: -80px;
+  }
+  .hero h1 {
+    margin: 0 0 12px;
+    font-size: 38px;
+    line-height: 1.15;
+    position: relative;
+    z-index: 1;
+  }
+  .hero p {
+    margin: 0;
+    max-width: 820px;
+    color: rgba(255, 255, 255, 0.90);
+    position: relative;
+    z-index: 1;
+  }
+  .hero-meta {
+    margin-top: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    position: relative;
+    z-index: 1;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    font-size: 13px;
+  }
+  .section {
+    margin-top: 22px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.05);
+    padding: 28px 26px;
+  }
+  h2 {
+    margin: 0 0 14px;
+    font-size: 26px;
+    line-height: 1.2;
+  }
+  h3 {
+    margin: 24px 0 10px;
+    font-size: 20px;
+    line-height: 1.25;
+  }
+  h4 {
+    margin: 18px 0 8px;
+    font-size: 16px;
+  }
+  p {
+    margin: 12px 0;
+    text-align: justify;
+  }
+  ul, ol {
+    margin: 10px 0 14px 22px;
+    padding: 0;
+  }
+  li { margin: 7px 0; }
+  code {
+    font-family: var(--mono);
+    background: var(--soft-blue);
+    color: #1247b7;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 0.92em;
+  }
+  pre {
+    margin: 14px 0 18px;
+    padding: 16px 18px;
+    background: var(--navy);
+    color: #e6eefc;
+    border-radius: 16px;
+    overflow: auto;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  pre code {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .card {
+    padding: 18px 18px 16px;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, #fbfdff 0%, #ffffff 100%);
+  }
+  .card h3 {
+    margin: 0 0 8px;
+    font-size: 18px;
+  }
+  .card p {
+    margin: 0;
+    color: var(--muted);
+  }
+  .note, .ok, .warn {
+    margin: 14px 0 18px;
+    padding: 16px 18px;
+    border-radius: 18px;
+  }
+  .note {
+    background: var(--soft-blue);
+    border-left: 5px solid var(--blue);
+  }
+  .ok {
+    background: var(--soft-teal);
+    border-left: 5px solid var(--teal);
+  }
+  .warn {
+    background: var(--soft-warn);
+    border-left: 5px solid #f59e0b;
+  }
+  .danger {
+    margin: 14px 0 18px;
+    padding: 16px 18px;
+    border-radius: 18px;
+    background: var(--soft-danger);
+    border-left: 5px solid #e11d48;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0 20px;
+    font-size: 14px;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 11px 12px;
+    vertical-align: top;
+  }
+  th {
+    background: #f8fafc;
+    text-align: left;
+  }
+  a {
+    color: var(--blue);
+    text-decoration: none;
+  }
+  a:hover { text-decoration: underline; }
+  .step {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    gap: 14px;
+    align-items: start;
+    padding: 16px 18px;
+    margin: 14px 0;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: linear-gradient(180deg, #fbfdff 0%, #ffffff 100%);
+  }
+  .step-no {
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    background: #ecfeff;
+    color: var(--teal);
+    font-weight: 700;
+  }
+  .footer {
+    margin-top: 26px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .step { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 30px; }
+    .section { padding: 22px 18px; }
+    table { display: block; overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Vultr + Tailscale 新手教程</h1>
+      <p>这是一份面向新手的公开教程，目标是把“购买一台云服务器，再让本地电脑通过它出网”这件事，整理成一套可以直接照着做的流程。本文默认使用 <code>Vultr</code>、服务器系统为 <code>Ubuntu 24.04</code>，本地电脑以 <code>macOS</code> 为例。</p>
+      <div class="hero-meta">
+        <span class="chip">整理日期：2026-04-17</span>
+        <span class="chip">适用场景：个人自用 / 小范围可信设备</span>
+        <span class="chip">核心方案：Vultr + Tailscale Exit Node</span>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>先看结论</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>服务器是谁</h3>
+          <p><code>Vultr 云服务器</code> 才是长期在线的服务器和出口节点，它需要一直开机、一直联网。</p>
+        </article>
+        <article class="card">
+          <h3>电脑是谁</h3>
+          <p>本地电脑只是客户端。它不需要一直开机，只有在需要使用时才需要登录 Tailscale 并选择出口节点。</p>
+        </article>
+        <article class="card">
+          <h3>最重要的顺序</h3>
+          <p>先配服务器，再配本地电脑。服务器没变成 <code>exit node</code> 之前，本地电脑这边先不要急着选出口。</p>
+        </article>
+      </div>
+
+      <div class="note">
+        <strong>推荐路线：</strong>先只做一台首选地区的 <code>Vultr</code> 节点。跑通以后，如果确实需要第二个地区的线路，再补第二台节点。
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>准备清单</h2>
+      <ul>
+        <li>一个 <code>Vultr</code> 账号</li>
+        <li>一台已购买完成的 <code>Vultr</code> 服务器</li>
+        <li>服务器的 <code>公网 IP</code> 和 <code>root 密码</code></li>
+        <li>一个 <code>Tailscale</code> 账号</li>
+        <li>一台本地电脑</li>
+        <li>本地电脑可以打开终端，并能访问浏览器</li>
+      </ul>
+
+      <table>
+        <thead>
+          <tr>
+            <th>项目</th>
+            <th>建议值</th>
+            <th>为什么这样选</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>云平台</td>
+            <td><code>Vultr</code></td>
+            <td>界面相对容易懂，全球节点较多，适合新手从单节点起步。</td>
+          </tr>
+          <tr>
+            <td>地区</td>
+            <td><code>首台节点所在地区</code></td>
+            <td>先把最想使用的一个地区跑通，通常比一开始就折腾多节点更稳。</td>
+          </tr>
+          <tr>
+            <td>服务器套餐</td>
+            <td><code>1 vCPU / 1 GB / $5/月</code></td>
+            <td>个人自用和少量设备测试够用了。</td>
+          </tr>
+          <tr>
+            <td>服务器系统</td>
+            <td><code>Ubuntu 24.04 LTS</code></td>
+            <td>教程、软件支持都更友好。</td>
+          </tr>
+          <tr>
+            <td>本地电脑</td>
+            <td>个人设备优先，不推荐公司管理设备</td>
+            <td>避免公司 VPN、风控或终端管理策略冲突。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>第一部分：买 Vultr 服务器</h2>
+      <p>如果服务器已经购买完成，这部分可以快速略过；如果以后需要补充第二个地区的节点，也可以按同样思路操作。</p>
+
+      <div class="step">
+        <div class="step-no">步骤 1</div>
+        <div>
+          <h3>注册 Vultr</h3>
+          <p>打开 Vultr 官网，创建账号并验证邮箱。付款方式优先信用卡或借记卡，其次再考虑 <code>PayPal</code>、<code>Alipay</code> 等。</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-no">步骤 2</div>
+        <div>
+          <h3>选择实例类型</h3>
+          <p>在 Vultr 控制台中按这个路径走：<code>Products -&gt; Compute -&gt; Deploy</code>。</p>
+          <p>只选 <code>Shared CPU</code>，不要一开始就选更贵的 <code>High Frequency</code> 或 <code>Dedicated CPU</code>。</p>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-no">步骤 3</div>
+        <div>
+          <h3>选择地区和套餐</h3>
+          <ul>
+            <li>地区：<code>目标使用地区</code></li>
+            <li>套餐：<code>1 vCPU / 1 GB / 25 GB / 1 TB / $5.00/mo</code></li>
+            <li>系统：<code>Ubuntu 24.04 LTS x64</code></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-no">步骤 4</div>
+        <div>
+          <h3>暂时不要碰高级选项</h3>
+          <p>以下项目先保持默认或关闭：</p>
+          <ul>
+            <li><code>SSH Keys</code>：先不加</li>
+            <li><code>Startup Script</code>：不加</li>
+            <li><code>Firewall Group</code>：先不设</li>
+            <li><code>Automatic Backups</code>：先关</li>
+            <li><code>DDoS Protection</code>：先关</li>
+            <li><code>IPv6</code>：先不开</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-no">步骤 5</div>
+        <div>
+          <h3>部署并记录信息</h3>
+          <p>等实例状态变成 <code>Running</code> 之后，进入实例详情页，在 <code>Overview</code> 里记录：</p>
+          <ul>
+            <li><code>Public IP</code></li>
+            <li><code>View Root Password</code></li>
+          </ul>
+          <p>这两个信息后面 SSH 登录一定要用到。</p>
+        </div>
+      </div>
+
+      <div class="warn">
+        <strong>计费提醒：</strong>服务器在 Vultr 里就算只是 <code>Stop</code>，通常也不会停止计费。真正不想继续付费，必须明确执行 <code>Destroy</code>。
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>第二部分：先把服务器配成 Tailscale Exit Node</h2>
+      <p>这一步是关键。后续的本地电脑要通过这台服务器出网，所以服务器必须先完成配置。</p>
+
+      <h3>2.1 在本地电脑打开终端并 SSH 登录服务器</h3>
+      <pre><code>ssh root@服务器公网IP</code></pre>
+      <p>第一次连接如果看到是否继续连接的提示，输入：</p>
+      <pre><code>yes</code></pre>
+      <p>然后输入 Vultr 后台显示的 <code>root</code> 密码。密码输入时通常不会显示字符，这是正常的。</p>
+
+      <h3>2.2 登录成功后，在 SSH 窗口里执行这些命令</h3>
+      <h4>先更新系统</h4>
+      <pre><code>apt update
+apt upgrade -y</code></pre>
+
+      <h4>安装 Tailscale</h4>
+      <pre><code>curl -fsSL https://tailscale.com/install.sh | sh</code></pre>
+
+      <h4>登录 Tailscale</h4>
+      <pre><code>tailscale up</code></pre>
+      <p>执行完以后，终端会给出一个登录链接。把那个链接复制到浏览器，用 Tailscale 账号登录并授权。</p>
+
+      <h4>开启 IP 转发</h4>
+      <pre><code>echo 'net.ipv4.ip_forward = 1' | tee -a /etc/sysctl.d/99-tailscale.conf
+echo 'net.ipv6.conf.all.forwarding = 1' | tee -a /etc/sysctl.d/99-tailscale.conf
+sysctl -p /etc/sysctl.d/99-tailscale.conf</code></pre>
+
+      <h4>把它声明成出口节点</h4>
+      <pre><code>tailscale set --advertise-exit-node</code></pre>
+
+      <h4>确认状态</h4>
+      <pre><code>tailscale status
+tailscale ip -4</code></pre>
+
+      <h3>2.3 去 Tailscale 后台批准它成为 Exit Node</h3>
+      <p>打开：</p>
+      <p><a href="https://login.tailscale.com/admin/machines">https://login.tailscale.com/admin/machines</a></p>
+      <p>找到刚刚创建的 Vultr 服务器，在路由或节点设置中勾选 <code>Use as exit node</code> 并保存。</p>
+
+      <div class="ok">
+        <strong>到这里为止，服务器就已经准备好了。</strong> 只有这一步完成，本地电脑才能真正切到这条线路。
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>第三部分：配置本地电脑</h2>
+      <p>本文默认本地电脑是个人设备，而不是公司强管理的工作设备。本地电脑只负责连接，不需要长期在线。</p>
+
+      <h3>3.1 安装 Tailscale</h3>
+      <p>如果 Mac 已经装了 Homebrew，执行：</p>
+      <pre><code>brew install --cask tailscale</code></pre>
+
+      <p>如果还没装 Homebrew，先执行：</p>
+      <pre><code>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"</code></pre>
+
+      <p>然后再执行：</p>
+      <pre><code>brew install --cask tailscale</code></pre>
+
+      <h3>3.2 启动 Tailscale</h3>
+      <pre><code>open -a Tailscale</code></pre>
+
+      <p>接着执行：</p>
+      <pre><code>tailscale up</code></pre>
+
+      <p>还是登录同一个 Tailscale 账号。登录成功后，用下面这条命令查看设备列表：</p>
+      <pre><code>tailscale status</code></pre>
+
+      <p>正常情况下会看到：</p>
+      <ul>
+        <li>当前本地电脑</li>
+        <li>那台 Vultr 服务器</li>
+      </ul>
+
+      <h3>3.3 让本地电脑走自建出口</h3>
+      <p>如果在 <code>tailscale status</code> 里看到服务器名字是 <code>node-1</code>，执行：</p>
+      <pre><code>tailscale set --exit-node=node-1 --exit-node-allow-lan-access=true</code></pre>
+
+      <p>如果名字对不上，也可以用它显示出来的 <code>100.x.x.x</code> Tailscale 内网 IP：</p>
+      <pre><code>tailscale set --exit-node=100.x.x.x --exit-node-allow-lan-access=true</code></pre>
+
+      <h3>3.4 测试是不是成功</h3>
+      <pre><code>curl https://ip.sb</code></pre>
+      <p>如果这里返回的是服务器的公网 IP，而不是当前宽带或 Wi-Fi 的公网 IP，就说明成功了。</p>
+    </section>
+
+    <section class="section">
+      <h2>第四部分：日常使用时最常用的命令</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>目的</th>
+            <th>命令</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>查看 Tailscale 设备状态</td>
+            <td><code>tailscale status</code></td>
+          </tr>
+          <tr>
+            <td>查看当前公网出口 IP</td>
+            <td><code>curl https://ip.sb</code></td>
+          </tr>
+          <tr>
+            <td>恢复本地直连，不再走自建出口</td>
+            <td><code>tailscale set --exit-node=""</code></td>
+          </tr>
+          <tr>
+            <td>临时断开 Tailscale</td>
+            <td><code>tailscale down</code></td>
+          </tr>
+          <tr>
+            <td>重新连接 Tailscale</td>
+            <td><code>tailscale up</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="section">
+      <h2>第五部分：常见问题</h2>
+
+      <h3>5.1 公司管理的工作电脑能不能用？</h3>
+      <p>不建议一开始就拿公司管理的工作电脑测试。因为一旦在工作电脑上启用自建出口节点，外网看到的是服务器的 IP，这可能和公司 VPN、终端管理、异地登录风控有冲突。</p>
+
+      <h3>5.2 本地电脑需要一直开机吗？</h3>
+      <p>不需要。本地电脑只是客户端，使用时开机即可，不使用时关闭也没问题。需要长期在线的是那台 Vultr 服务器。</p>
+
+      <h3>5.3 云服务器需要一直开机吗？</h3>
+      <p>需要。它是出口节点。如果它关机或断网，本地电脑就无法继续通过它出网。</p>
+
+      <h3>5.4 为什么看不到服务器？</h3>
+      <p>常见原因通常有三个：</p>
+      <ul>
+        <li>服务器还没执行 <code>tailscale up</code></li>
+        <li>本地电脑和服务器不是同一个 Tailscale 账号</li>
+        <li>服务器没有在后台批准为 <code>exit node</code></li>
+      </ul>
+
+      <h3>5.5 为什么 <code>curl https://ip.sb</code> 看到的 IP 没变？</h3>
+      <ul>
+        <li>本地电脑没有真正执行 <code>tailscale set --exit-node=...</code></li>
+        <li>服务器没有成功成为出口节点</li>
+        <li>命令里填错了设备名或 Tailscale 内网 IP</li>
+      </ul>
+
+      <div class="danger">
+        <strong>不要一开始做的事：</strong>不要上来就多节点、多国家、多协议、多面板。先把 <code>Vultr + Tailscale</code> 的单节点方案跑通，成功率最高，也最容易排错。
+      </div>
+    </section>
+
+    <section class="section">
+      <h2>第六部分：如果以后要加第二个地区的线路</h2>
+      <p>扩展思路：</p>
+      <ol>
+        <li>再购买一台位于第二个目标地区的服务器</li>
+        <li>用完全相同的 Tailscale 流程把它配成第二个 <code>exit node</code></li>
+      </ol>
+      <p>思路跟首台节点完全一样：再买一台第二地区的服务器，用同样的 Tailscale 流程配成第二个 <code>exit node</code>。到时候本地电脑可以在多个出口之间切换。</p>
+    </section>
+
+    <section class="section">
+      <h2>补充链接</h2>
+      <ul>
+        <li><a href="https://www.vultr.com/pricing/">Vultr 定价页</a></li>
+        <li><a href="https://www.vultr.com/features/datacenter-locations/?obility_id=1333708880650451">Vultr 地区页</a></li>
+        <li><a href="https://docs.vultr.com/products/compute/cloud-compute/provisioning">Vultr Cloud Compute 部署文档</a></li>
+        <li><a href="https://docs.vultr.com/products/compute/cloud-compute/connection/openssh">Vultr SSH 连接文档</a></li>
+        <li><a href="https://tailscale.com/kb/1031/install-linux">Tailscale Linux 安装</a></li>
+        <li><a href="https://tailscale.com/kb/1103/exit-nodes">Tailscale Exit Nodes 说明</a></li>
+        <li><a href="https://tailscale.com/docs/features/exit-nodes/how-to/setup">Tailscale Exit Node 设置</a></li>
+      </ul>
+    </section>
+
+    <p class="footer">文件位置：/Users/bytedance/Downloads/记账/docs/Vultr_Tailscale_新手教程_20260417.html</p>
+  </main>
+</body>
+</html>
